@@ -1,1 +1,253 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tablet Hospital - Gestão & Histórico</title>
+    <style>
+        body {
+            background-color: #121214;
+            color: #e1e1e6;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .tablet {
+            background-color: #202024;
+            border: 12px solid #09090a;
+            border-radius: 28px;
+            width: 720px;
+            padding: 30px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.6);
+        }
+        .header {
+            text-align: center;
+            border-bottom: 1px solid #323238;
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+        }
+        .header h2 { margin: 0; color: #00b0f4; }
+        .grid-form {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+        .form-group { margin-bottom: 5px; }
+        label { display: block; margin-bottom: 5px; font-size: 13px; color: #a8a8b3; }
+        input {
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #323238;
+            background-color: #121214;
+            color: #fff;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+        input:focus { outline: none; border-color: #00b0f4; }
+        .botoes {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        button {
+            flex: 1;
+            padding: 14px;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn-recrutar { background-color: #00b0f4; }
+        .btn-recrutar:hover { background-color: #008ec4; }
+        .btn-promover { background-color: #04d361; color: #09090a; }
+        .btn-promover:hover { background-color: #03b352; }
+        .btn-rebaixar { background-color: #f59e0b; color: #09090a; }
+        .btn-rebaixar:hover { background-color: #d97706; }
+        #status {
+            margin-top: 15px;
+            text-align: center;
+            font-weight: bold;
+            min-height: 22px;
+        }
+        .historico-box {
+            margin-top: 25px;
+            border-top: 1px solid #323238;
+            padding-top: 15px;
+        }
+        .historico-box h3 {
+            margin: 0 0 10px 0;
+            font-size: 15px;
+            color: #a8a8b3;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        th, td {
+            text-align: left;
+            padding: 10px;
+            border-bottom: 1px solid #29292e;
+        }
+        th { color: #7c7c8a; }
+        .badge {
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 11px;
+            text-transform: uppercase;
+        }
+        .b-recrutar { background: rgba(0, 176, 244, 0.2); color: #00b0f4; }
+        .b-promover { background: rgba(4, 211, 97, 0.2); color: #04d361; }
+        .b-rebaixar { background: rgba(245, 158, 11, 0.2); color: #f59e0b; }
+    </style>
+</head>
+<body>
+
+<div class="tablet">
+    <div class="header">
+        <h2>🏥 Painel Hospital - Gestão de Equipe</h2>
+        <small>Hierarquia: TEC-ENF → ENF → PARAM → MED → SUP</small>
+    </div>
+
+    <div class="grid-form">
+        <div class="form-group">
+            <label>ID do Discord do Membro *</label>
+            <input type="text" id="discordId" placeholder="Ex: 382910492819204812" required>
+        </div>
+        <div class="form-group">
+            <label>Responsável pela Ação *</label>
+            <input type="text" id="recrutador" placeholder="Seu nome e ID" required>
+        </div>
+        <div class="form-group">
+            <label>Nome no Jogo (RP)</label>
+            <input type="text" id="nomeRp" placeholder="Ex: CARINGA (Opcional p/ promover)">
+        </div>
+        <div class="form-group">
+            <label>ID / Passaporte</label>
+            <input type="number" id="idJogo" placeholder="Ex: 6207 (Opcional p/ promover)">
+        </div>
+    </div>
+
+    <div class="botoes">
+        <button type="button" class="btn-recrutar" onclick="enviarFirebase('recrutar')">📋 Recrutar</button>
+        <button type="button" class="btn-promover" onclick="enviarFirebase('promover')">⬆️ Promover</button>
+        <button type="button" class="btn-rebaixar" onclick="enviarFirebase('rebaixar')">⬇️ Rebaixar</button>
+    </div>
+
+    <div id="status"></div>
+
+    <div class="historico-box">
+        <h3>🕒 Últimas Atualizações no Discord</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Ação</th>
+                    <th>Apelido Aplicado</th>
+                    <th>Responsável</th>
+                </tr>
+            </thead>
+            <tbody id="tabelaHistorico">
+                <tr><td colspan="3" style="color:#7c7c8a;">Aguardando registros...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://gstatic.com";
+    import { getFirestore, collection, addDoc, onSnapshot, doc, query, orderBy, limit } from "https://gstatic.com";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyDqcv_V7mIIXwkzUQx7cKkPoyT3KE7idH0",
+        authDomain: "tablet-hospital.firebaseapp.com",
+        databaseURL: "https://tablet-hospital-default-rtdb.asia-southeast1.firebasedatabase.app",
+        projectId: "tablet-hospital",
+        storageBucket: "tablet-hospital.firebasestorage.app",
+        messagingSenderId: "987780978862",
+        appId: "1:987780978862:web:19315d4a7d760b23cbf53f",
+        measurementId: "G-RDFB66Y73C"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const q = query(collection(db, "comandos_hospital"), orderBy("criadoEm", "desc"), limit(5));
+    onSnapshot(q, (snapshot) => {
+        const tbody = document.getElementById('tabelaHistorico');
+        tbody.innerHTML = '';
+        snapshot.forEach((docSnap) => {
+            const d = docSnap.data();
+            if (d.status === 'concluido') {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><span class="badge b-${d.tipo}">${d.tipo}</span></td>
+                    <td><strong>${d.apelidoFinal || d.resposta}</strong></td>
+                    <td>${d.recrutador}</td>
+                `;
+                tbody.appendChild(tr);
+            }
+        });
+        if (tbody.innerHTML === '') {
+            tbody.innerHTML = '<tr><td colspan="3" style="color:#7c7c8a;">Nenhum registro concluído ainda.</td></tr>';
+        }
+    });
+
+    window.enviarFirebase = async function(tipo) {
+        const statusDiv = document.getElementById('status');
+        const discordId = document.getElementById('discordId').value.trim();
+        const recrutador = document.getElementById('recrutador').value.trim();
+
+        if (!discordId || !recrutador) {
+            statusDiv.style.color = '#f75a68';
+            statusDiv.innerText = '❌ Preencha o ID do Discord e o Responsável.';
+            return;
+        }
+
+        statusDiv.style.color = '#e1e1e6';
+        statusDiv.innerText = '⏳ Enviando comando para o Bot...';
+
+        try {
+            const docRef = await addDoc(collection(db, "comandos_hospital"), {
+                tipo: tipo,
+                discordId: discordId,
+                nomeRp: document.getElementById('nomeRp').value,
+                idJogo: document.getElementById('idJogo').value,
+                recrutador: recrutador,
+                status: 'pendente',
+                criadoEm: Date.now()
+            });
+
+            const unsub = onSnapshot(doc(db, "comandos_hospital", docRef.id), (snap) => {
+                const dados = snap.data();
+                if (dados && dados.status === 'concluido') {
+                    statusDiv.style.color = '#04d361';
+                    statusDiv.innerText = '✅ ' + dados.resposta;
+                    document.getElementById('discordId').value = '';
+                    document.getElementById('nomeRp').value = '';
+                    document.getElementById('idJogo').value = '';
+                    unsub();
+                } else if (dados && dados.status === 'erro') {
+                    statusDiv.style.color = '#f75a68';
+                    statusDiv.innerText = '❌ ' + dados.resposta;
+                    unsub();
+                }
+            });
+        } catch (e) {
+            statusDiv.style.color = '#f75a68';
+            statusDiv.innerText = '❌ Erro ao conectar com o Firebase.';
+        }
+    }
+</script>
+</body>
+</html>
 
